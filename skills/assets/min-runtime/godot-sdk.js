@@ -21,12 +21,26 @@
                     return;
                 }
 
-                wxApi.getFileSystemManager().readFile({
+                const fs = wxApi.getFileSystemManager();
+                const fallbackPath = String(filePath).replace(/^\/+/, "");
+                fs.readFile({
                     filePath: filePath,
                     success: function (res) {
                         resolve(res.data);
                     },
                     fail: function (err) {
+                        if (fallbackPath && fallbackPath !== filePath) {
+                            fs.readFile({
+                                filePath: fallbackPath,
+                                success: function (res2) {
+                                    resolve(res2.data);
+                                },
+                                fail: function (err2) {
+                                    reject(new Error(err2 && err2.errMsg ? err2.errMsg : (err && err.errMsg ? err.errMsg : "readFile failed")));
+                                },
+                            });
+                            return;
+                        }
                         reject(new Error(err && err.errMsg ? err.errMsg : "readFile failed"));
                     },
                 });
@@ -226,9 +240,15 @@
     gameGlobal.GODOTSDK = GODOTSDK;
 
     if (gameGlobal.WXWebAssembly) {
-        root.WebAssembly = gameGlobal.WXWebAssembly;
-        windowObject.WebAssembly = gameGlobal.WXWebAssembly;
-        gameGlobal.WebAssembly = gameGlobal.WXWebAssembly;
-        gameGlobal.CCWebAssembly = gameGlobal.WXWebAssembly;
+        [
+            [root, "WebAssembly"],
+            [windowObject, "WebAssembly"],
+            [gameGlobal, "WebAssembly"],
+            [gameGlobal, "CCWebAssembly"],
+        ].forEach(function (entry) {
+            try {
+                entry[0][entry[1]] = gameGlobal.WXWebAssembly;
+            } catch (e) {}
+        });
     }
 })(typeof globalThis !== "undefined" ? globalThis : this);

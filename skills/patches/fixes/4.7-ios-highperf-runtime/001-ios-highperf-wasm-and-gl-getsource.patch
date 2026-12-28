@@ -1,0 +1,95 @@
+diff --git a/platform/web/js/engine/config.js b/platform/web/js/engine/config.js
+index 7c989a6..1119577 100644
+--- a/platform/web/js/engine/config.js
++++ b/platform/web/js/engine/config.js
+@@ -297,7 +297,14 @@ const InternalConfig = function (initConfig) { // eslint-disable-line no-unused-
+ 				function done(result) {
+ 					onSuccess(result['instance'], result['module']);
+ 				}
+-				if (typeof (WebAssembly.instantiateStreaming) !== 'undefined') {
++				const wxWasm = (typeof WXWebAssembly !== 'undefined' && WXWebAssembly) || (typeof GameGlobal !== 'undefined' && GameGlobal.WXWebAssembly);
++				if (wxWasm && typeof wxWasm.instantiate === 'function') {
++					const wasmPath = `${loadPath}.wasm.br`;
++					const altWasmPath = wasmPath.replace(/^\/+/, '');
++					wxWasm.instantiate(wasmPath, imports).catch(function (err) {
++						return altWasmPath !== wasmPath ? wxWasm.instantiate(altWasmPath, imports) : Promise.reject(err);
++					}).then(done);
++				} else if (typeof (WebAssembly.instantiateStreaming) !== 'undefined') {
+ 					WebAssembly.instantiateStreaming(Promise.resolve(r), imports).then(done);
+ 				} else {
+ 					// r.arrayBuffer().then(function (buffer) {
+diff --git a/platform/web/js/engine/engine.js b/platform/web/js/engine/engine.js
+index 838d268..c1564b2 100644
+--- a/platform/web/js/engine/engine.js
++++ b/platform/web/js/engine/engine.js
+@@ -43,8 +43,13 @@ const Engine = (function () {
+ 	Engine.load = function (basePath, size) {
+ 		if (loadPromise == null) {
+ 			loadPath = basePath;
+-			loadPromise = preloader.loadPromise(`${loadPath}.wasm.br`, size, true);
+-			requestAnimationFrame(preloader.animateProgress);
++			const wxWasm = (typeof WXWebAssembly !== 'undefined' && WXWebAssembly) || (typeof GameGlobal !== 'undefined' && GameGlobal.WXWebAssembly);
++			if (wxWasm && typeof wxWasm.instantiate === 'function') {
++				loadPromise = Promise.resolve({});
++			} else {
++				loadPromise = preloader.loadPromise(`${loadPath}.wasm.br`, size, true);
++				requestAnimationFrame(preloader.animateProgress);
++			}
+ 		}
+ 		return loadPromise;
+ 	};
+@@ -92,7 +97,7 @@ const Engine = (function () {
+ 					// Make sure to test that when refactoring.
+ 					return new Promise(function (resolve, reject) {
+ 						promise.then(function (response) {
+-							const wasm_buffer = response.data;
++							const wasm_buffer = response ? response.data : undefined;
+ 							Godot(me.config.getModuleConfig(loadPath, wasm_buffer)).then(function (module) {
+ 								const paths = me.config.persistentPaths;
+ 								module['initFS'](paths).then(function (err) {
+diff --git a/platform/web/js/patches/patch_em_gl.js b/platform/web/js/patches/patch_em_gl.js
+index 79660f9..8223e2e 100644
+--- a/platform/web/js/patches/patch_em_gl.js
++++ b/platform/web/js/patches/patch_em_gl.js
+@@ -206,26 +206,27 @@ function installWXGLXPatches() {
+ 	wxGLXPatchMakeContextCurrent();
+ }
+ 
+-// This file is appended as post-js, so adding a preRun hook here is too late and
+-// leaves onPreRuns pending until Engine.callMain(). Patch GL immediately instead.
+-installWXGLXPatches();
+-
+-addOnPostRun(function () {
++function wxGLXPatchGetSource() {
++	if (typeof GL === 'undefined') {
++		return;
++	}
+ 	GL.getSource = (shader, count, string, length) => {
+ 		let source = '';
+ 		for (let i = 0; i < count; ++i) {
+ 			const ptr = HEAPU32[(string + i * 4) >> 2];
+-			const len = length ? HEAPU32[(length + i * 4) >> 2] : undefined;
+-			if (len) {
+-				const endPtr = ptr + len;
+-				const slice = HEAPU8.buffer instanceof ArrayBuffer
+-					? HEAPU8.subarray(ptr, endPtr)
+-					: HEAPU8.slice(ptr, endPtr);
+-				source += UTF8Decoder.decode(slice);
+-			} else {
++			const len = length ? HEAP32[(length + i * 4) >> 2] : -1;
++			if (len > 0) {
+ 				source += UTF8ToString(ptr, len);
++			} else if (len < 0) {
++				source += UTF8ToString(ptr);
+ 			}
+ 		}
+ 		return source;
+ 	};
+-});
++}
++
++// This file is appended as post-js, so adding a preRun hook here is too late and
++// leaves onPreRuns pending until Engine.callMain(). Patch GL immediately instead.
++installWXGLXPatches();
++wxGLXPatchGetSource();
++addOnPostRun(wxGLXPatchGetSource);
