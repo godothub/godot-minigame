@@ -1,14 +1,14 @@
 #pragma once
 
 #include <godot_cpp/core/class_db.hpp>
-#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/object.hpp>
 #include "templates/template_manager.h"
 
 namespace toolkit {
 namespace core {
 
-class GodotMinigameCore : public godot::RefCounted {
-    GDCLASS(GodotMinigameCore, godot::RefCounted);
+class GodotMinigameCore : public godot::Object {
+    GDCLASS(GodotMinigameCore, godot::Object);
 
 private:
     static GodotMinigameCore* singleton;
