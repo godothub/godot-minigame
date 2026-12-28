@@ -1,6 +1,6 @@
 #pragma once
 
-#include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/object.hpp>
 #include <godot_cpp/classes/http_request.hpp>
 #include <godot_cpp/classes/http_client.hpp>
 #include <godot_cpp/classes/timer.hpp>
@@ -25,8 +25,8 @@ struct TemplateVersion {
 };
 
 // Template manager for version handling and downloads
-class TemplateManager : public RefCounted {
-    GDCLASS(TemplateManager, RefCounted);
+class TemplateManager : public Object {
+    GDCLASS(TemplateManager, Object);
 
 private:
     enum class DistributionProvider {

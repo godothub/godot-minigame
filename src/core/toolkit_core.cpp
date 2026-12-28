@@ -29,9 +29,15 @@ GodotMinigameCore* GodotMinigameCore::get_singleton() {
 // initialize() and shutdown() are removed as they are now handled by register_types.cpp
 
 GodotMinigameCore::GodotMinigameCore() {
+    if (singleton == nullptr) {
+        singleton = this;
+    }
 }
 
 GodotMinigameCore::~GodotMinigameCore() {
+    if (singleton == this) {
+        singleton = nullptr;
+    }
 }
 
 // --- Template Management API ---

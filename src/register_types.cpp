@@ -87,6 +87,7 @@ void uninitialize_gdextension_types(ModuleInitializationLevel p_level) {
 				Engine::get_singleton()->unregister_singleton("GodotMinigame");
 			}
 			if (godot_minigame_core_singleton) {
+				memdelete(godot_minigame_core_singleton);
 				godot_minigame_core_singleton = nullptr;
 			}
 
@@ -103,6 +104,7 @@ void uninitialize_gdextension_types(ModuleInitializationLevel p_level) {
 				Engine::get_singleton()->unregister_singleton("TemplateManager");
 			}
 			if (template_manager_singleton) {
+				memdelete(template_manager_singleton);
 				template_manager_singleton = nullptr;
 			}
 			break;
